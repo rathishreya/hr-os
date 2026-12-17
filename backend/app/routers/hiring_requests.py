@@ -386,13 +386,18 @@ def generate_jd(hr_id: int, db: Session = Depends(get_db)):
     result, provider = ai.generate_jd(hr_to_dict(hr))
 
     job = hr.job or models.Job(hiring_request_id=hr.id)
-    job.title = result.get("title", hr.position)
+    # What the recruiter typed in the form is published as-is — the AI never rewrites it. The
+    # title is the role exactly as entered, and a role description (brief), when given, IS the
+    # JD description word-for-word; the AI only drafts the sections the form doesn't cover.
+    brief = (hr.role_brief or "").strip()
+    job.title = (hr.position or "").strip() or result.get("title", "")
     job.seo_title = result.get("seo_title", "")
-    job.description = result.get("description", "")
+    job.description = brief or result.get("description", "")
     job.responsibilities = result.get("responsibilities", [])
     job.requirements = result.get("requirements", [])
-    # Always use the canonical company "About" (EZ Works) so every JD describes the real company.
-    job.company_description = settings.COMPANY_ABOUT or result.get("company_description", "")
+    # Company-neutral by default: no "About the company" block. The recruiter can add it from
+    # the JD editor ("Add About …"), which stores it here.
+    job.company_description = ""
     job.benefits = result.get("benefits", [])
     job.culture = result.get("culture", "")
     job.linkedin_copy = result.get("linkedin_copy", "")

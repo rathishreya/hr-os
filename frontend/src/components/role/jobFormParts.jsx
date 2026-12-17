@@ -236,8 +236,20 @@ export function composeBudgetCtc({ currency, min, max, unit }) {
   return `${currency} ${amount} ${unit}`.replace(/\s+/g, ' ').trim()
 }
 
-export function BudgetCtcField({ value, onChange, label = 'Budget / CTC', hint = 'Shown to candidates as the salary range' }) {
-  const parsed = useMemo(() => parseBudgetCtc(value), [value])
+export function BudgetCtcField({ value, onChange, label = 'Budget / CTC', hint = 'Optional · shown to candidates as the salary range' }) {
+  // The field keeps its OWN draft (currency / min / max / unit). It used to be derived purely
+  // from the serialized string, but that string is '' until an amount is typed — so picking a
+  // currency (or unit) first was thrown away and the select snapped straight back to INR.
+  const [parsed, setParsed] = useState(() => parseBudgetCtc(value))
+  // Re-sync only when the value changes from OUTSIDE (prefill from another job / an uploaded JD):
+  // our own edits already match the draft, so they fall through untouched.
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    setSeen(value)
+    if (value !== composeBudgetCtc(parsed)) {
+      setParsed(value ? parseBudgetCtc(value) : { ...parsed, min: '', max: '' })
+    }
+  }
   const units = unitsFor(parsed.currency)
   const emit = (patch) => {
     const next = { ...parsed, ...patch }
@@ -246,6 +258,7 @@ export function BudgetCtcField({ value, onChange, label = 'Budget / CTC', hint =
     if (patch.currency && !unitsFor(next.currency).includes(next.unit)) {
       next.unit = unitsFor(next.currency)[0]
     }
+    setParsed(next)
     onChange(composeBudgetCtc(next))
   }
   return (

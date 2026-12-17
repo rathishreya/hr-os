@@ -33,7 +33,8 @@ function jdToPrintDoc(jd, company, budgetCtc) {
   listSection('Responsibilities', jd.responsibilities)
   listSection('Requirements', jd.requirements)
   listSection('Benefits', jd.benefits)
-  const about = company?.about || jd.company_description
+  // Opt-in: only when the recruiter added an About block to this JD (no global fallback).
+  const about = (jd.company_description || '').trim()
   if (about) {
     blocks.push({ type: 'heading', level: 2, text: `About ${company?.name || 'the company'}` })
     blocks.push({ type: 'para', text: about })
@@ -345,7 +346,22 @@ function EditableJDCard({ jd, company, onSaved, budgetCtc = '' }) {
         <RichTextField label="Responsibilities" hint="One per line · use Sub-point to nest" value={form.responsibilities} onChange={updv('responsibilities')} rows={6} />
         <RichTextField label="Requirements" hint="One per line · use Sub-point to nest" value={form.requirements} onChange={updv('requirements')} rows={6} />
         <RichTextField label="Benefits" hint="One per line" value={form.benefits} onChange={updv('benefits')} rows={4} />
-        <Field label="About the company"><textarea className={`${inputClass} h-24 resize-y`} value={form.company_description} onChange={upd('company_description')} /></Field>
+        {/* Opt-in: a JD carries no company block unless it's added here. */}
+        <Field label="About the company" hint="Optional — leave empty to keep the JD company-neutral">
+          <textarea className={`${inputClass} h-24 resize-y`} value={form.company_description} onChange={upd('company_description')} placeholder="No About section on this JD" />
+          <div className="mt-1.5 flex flex-wrap gap-2">
+            {company?.about && form.company_description.trim() !== company.about.trim() && (
+              <Button type="button" variant="ghost" className="text-xs" onClick={() => updv('company_description')(company.about)}>
+                <Plus className="h-3.5 w-3.5" /> Add About {company?.name || 'the company'}
+              </Button>
+            )}
+            {form.company_description.trim() && (
+              <Button type="button" variant="ghost" className="text-xs" onClick={() => updv('company_description')('')}>
+                <Trash2 className="h-3.5 w-3.5" /> Remove
+              </Button>
+            )}
+          </div>
+        </Field>
         <Field label="Culture"><textarea className={`${inputClass} h-20 resize-y`} value={form.culture} onChange={upd('culture')} /></Field>
       </Card>
     )
@@ -378,12 +394,9 @@ function EditableJDCard({ jd, company, onSaved, budgetCtc = '' }) {
           <div className={RICH} dangerouslySetInnerHTML={{ __html: richListToHtml(canonicalizeSalaryList(jd.benefits, budgetCtc)) }} />
         </Section>
       )}
-      {(company?.about || jd.company_description) && (
+      {(jd.company_description || '').trim() && (
         <Section title={`About ${company?.name || 'the company'}`}>
-          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{company?.about || jd.company_description}</p>
-          {company?.website && (
-            <a href={company.website} target="_blank" rel="noreferrer" className="mt-1.5 inline-block text-xs font-medium text-brand-600 hover:underline">{company.website.replace(/^https?:\/\//, '')}</a>
-          )}
+          <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{jd.company_description}</p>
         </Section>
       )}
       {jd.culture && (

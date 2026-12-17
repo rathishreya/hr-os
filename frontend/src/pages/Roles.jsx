@@ -23,7 +23,7 @@ const EMPTY = {
 // Core hiring fields that must be filled before a job can be posted (field key → label).
 const REQUIRED_ROLE_FIELDS = [
   ['position', 'Role'], ['department', 'Department'], ['team', 'Team'],
-  ['hire_type', 'New / Replacement'], ['budget_ctc', 'Budget / CTC'], ['location', 'Location'],
+  ['hire_type', 'New / Replacement'], ['location', 'Location'],  // Budget / CTC is optional
   ['hiring_manager', 'Hiring manager'], ['recruiter', 'Recruiter'],
 ]
 
@@ -54,7 +54,7 @@ function RoleBriefField({ value, onChange }) {
         </h3>
         <span className={cx('text-xs tabular-nums', inRange ? 'text-emerald-600' : 'text-slate-400')}>{words} / 100–200 words</span>
       </div>
-      <p className="text-xs text-slate-400">Optional. A quick 100–200 word brief — what the role does, why it&apos;s open, what makes it unique. The AI uses this to draft a sharper job description in the next step.</p>
+      <p className="text-xs text-slate-400">Optional. What the role does, why it&apos;s open, what makes it unique. Whatever you write here goes into the job description <strong>exactly as written</strong> — the AI doesn&apos;t reword it, it only drafts the remaining sections (responsibilities, requirements, benefits) around it.</p>
       <textarea
         className={`${inputClass} h-28 resize-y`}
         value={value}
@@ -280,7 +280,7 @@ function NewRoleForm({ onCreated, onCancel }) {
             <SearchSelect value={f.hire_type} onChange={(v) => setF((p) => ({ ...p, hire_type: v }))} options={HIRE_TYPES} allowCustom={false} />
           </Field>
           <div className="sm:col-span-2">
-            <BudgetCtcField label="Budget / CTC *" value={f.budget_ctc} onChange={(v) => setF((p) => ({ ...p, budget_ctc: v }))} />
+            <BudgetCtcField label="Budget / CTC" value={f.budget_ctc} onChange={(v) => setF((p) => ({ ...p, budget_ctc: v }))} />
           </div>
           <Field label="Location *">
             <SearchSelect value={f.location} onChange={(v) => setF((p) => ({ ...p, location: v }))} options={locationOptions} placeholder="Select a location…" searchPlaceholder="Search or add a city…" allowCustom />

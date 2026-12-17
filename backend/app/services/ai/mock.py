@@ -39,8 +39,6 @@ def _validate(hr: dict[str, Any]) -> dict[str, Any]:
     issues, inconsistencies = [], []
     if not hr.get("mandatory_skills"):
         issues.append("No mandatory skills specified.")
-    if not hr.get("budget_ctc"):
-        issues.append("Budget/CTC is empty — hard to benchmark compensation.")
     if not hr.get("hiring_deadline"):
         issues.append("No hiring deadline set.")
     yoe_min = float(hr.get("yoe_min") or 0)
@@ -114,7 +112,7 @@ def _jd(hr: dict[str, Any]) -> dict[str, Any]:
             + [f"Strong skills in {s}" for s in mand]
             + ([f"Nice to have: {', '.join(pref)}"] if pref else [])
         ),
-        "company_description": "A fast-growing, product-led company building for scale.",
+        "company_description": "",
         "benefits": [
             "Competitive compensation",
             "Health insurance",

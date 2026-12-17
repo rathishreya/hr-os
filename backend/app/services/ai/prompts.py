@@ -28,6 +28,8 @@ def hiring_request(hr: dict[str, Any]) -> tuple[str, str]:
   "hiring_plan": ["<ordered, concrete steps to fill this role>"]
 }}
 
+`budget_ctc` is OPTIONAL — an empty budget is not an issue; do not flag it.
+
 Hiring request:
 {json.dumps(hr, indent=2, default=str)}"""
     return _SYSTEM, user
@@ -89,28 +91,25 @@ def video_interview_questions(role: dict[str, Any]) -> tuple[str, str]:
 
 
 def job_description(hr: dict[str, Any]) -> tuple[str, str]:
-    from ...config import settings
-
-    company_ctx = (
-        f'The hiring company is "{settings.COMPANY_NAME}". '
-        f'Use THIS for "company_description" (lightly edited to fit, do not invent other facts): '
-        f'{settings.COMPANY_ABOUT}\n\n' if settings.COMPANY_ABOUT else ""
-    )
-    # The recruiter's own narrative for the role (if provided) is the PRIMARY context — it
-    # captures intent the structured fields can't, so the AI drafts a far more tailored JD.
+    # The JD is company-neutral: no company name/blurb is given to the model, and it is told not
+    # to mention one. The "About" block is opt-in — the recruiter adds it from the JD editor.
+    # The recruiter's own narrative for the role (if provided) is the PRIMARY context. It is
+    # used VERBATIM as the JD description (the router enforces that), so the model only builds
+    # the remaining sections around it.
     brief = str(hr.get("role_brief") or "").strip()
     brief_ctx = (
-        "Recruiter's brief for this role — treat this as the PRIMARY context and ground the "
-        f'job posting in it (do not contradict or ignore it):\n"""{brief}"""\n\n' if brief else ""
+        "Recruiter's own description of this role. It will be published WORD-FOR-WORD as the "
+        'job description, so return it unchanged in "description" and ground every other '
+        f'section in it (never contradict, reword or ignore it):\n"""{brief}"""\n\n' if brief else ""
     )
-    user = f"""{company_ctx}{brief_ctx}Write a complete, modern job posting. Return JSON with this exact shape:
+    user = f"""{brief_ctx}Write a complete, modern job posting. Return JSON with this exact shape:
 {{
-  "title": "<clean role title>",
+  "title": "<the role title EXACTLY as given in `position`>",
   "seo_title": "<search-optimized title>",
   "description": "<engaging markdown overview, 2-3 paragraphs>",
   "responsibilities": ["<bullet>", "..."],
   "requirements": ["<bullet>", "..."],
-  "company_description": "<short company blurb>",
+  "company_description": "",
   "benefits": ["<bullet>", "..."],
   "culture": "<short culture paragraph>",
   "linkedin_copy": "<punchy LinkedIn post version>",
@@ -126,6 +125,15 @@ Rules:
   description, benefits, responsibilities, requirements, linkedin_copy, naukri_copy or
   social_copy). The platform shows the recruiter's budget separately. You may write
   "competitive compensation" without a number, but never invent a range like "5-7 LPA".
+- Do NOT name, describe or hint at the hiring company ANYWHERE (title, seo_title, description,
+  responsibilities, requirements, benefits, culture, linkedin_copy, naukri_copy, social_copy,
+  questions). No company name, no brand, no website, no "About us" blurb, no claims about its
+  size, clients or industry. Write "we" / "our team" instead. "company_description" MUST be "".
+- The values the recruiter entered are FINAL — reproduce them exactly, never "improve" them:
+  the role title, every mandatory and preferred skill (same wording, none dropped, none
+  renamed, and do not present a skill as mandatory unless it is in `mandatory_skills`), the
+  experience range (`yoe_min`-`yoe_max` years), the location, the work mode, the department
+  and the team. Do not add facts that contradict them.
 
 Base it on this hiring request:
 {json.dumps(hr, indent=2, default=str)}"""

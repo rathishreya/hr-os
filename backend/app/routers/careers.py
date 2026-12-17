@@ -305,7 +305,8 @@ def _description_html(job: models.Job) -> str:
     section("Responsibilities", job.responsibilities)
     section("Requirements", job.requirements)
     section("Benefits", job.benefits)
-    about = settings.COMPANY_ABOUT or job.company_description
+    # Opt-in: shown only when the recruiter added an About block to THIS job (no global fallback).
+    about = (job.company_description or "").strip()
     if about:
         # Preserve paragraph/line breaks (the About block carries multi-line links).
         parts.append(f"<h3>About {_e(settings.COMPANY_NAME)}</h3><p>{_e(about).replace(chr(10), '<br>')}</p>")

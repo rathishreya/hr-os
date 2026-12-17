@@ -130,7 +130,7 @@ export default function EditJobModal({ role, onClose, onSaved }) {
           </Field>
         </div>
 
-        <Field label="Role description" hint="100–200 word brief the AI uses to draft a sharper JD on regenerate">
+        <Field label="Role description" hint="Used word-for-word as the JD description on regenerate — the AI doesn't reword it">
           <textarea className={`${inputClass} h-24 resize-y`} value={f.role_brief} onChange={set('role_brief')} placeholder="What this role does, why it's open, what makes it unique…" />
         </Field>
 
