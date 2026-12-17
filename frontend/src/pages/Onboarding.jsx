@@ -2731,7 +2731,7 @@ export default function Onboarding() {
     <div className="space-y-5">
       <PageHeader
         title="Onboarding"
-        action={
+        actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" onClick={() => setLinksOpen(true)}>
               <LinkIcon className="h-3.5 w-3.5" /> Links
