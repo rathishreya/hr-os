@@ -48,6 +48,20 @@ async def lifespan(app: FastAPI):
     if "gmail.com" in settings.SMTP_HOST and settings.SMTP_USER and settings.EMAIL_FROM.lower() != settings.SMTP_USER.lower():
         print(f"[email] WARNING: EMAIL_FROM ({settings.EMAIL_FROM}) != SMTP_USER ({settings.SMTP_USER}). "
               "Gmail will rewrite the From or flag it as spoofed unless EMAIL_FROM is a verified 'Send mail as' alias.")
+    for tag, page, name, raw, cutoff in (
+        ("offer-docs", "Offer & Docs", "OFFER_DOCS_HIDE_BEFORE",
+         settings.OFFER_DOCS_HIDE_BEFORE, settings.offer_docs_cutoff),
+        ("onboarding", "Onboarding", "ONBOARDING_HIDE_BEFORE",
+         settings.ONBOARDING_HIDE_BEFORE, settings.onboarding_cutoff),
+    ):
+        if not raw:
+            continue
+        if cutoff is None:
+            print(f"[{tag}] WARNING: {name}={raw!r} is not an ISO-8601 instant — ignored, "
+                  f"the {page} page is showing everything.")
+        else:
+            print(f"[{tag}] Clean slate active: the {page} page hides records before "
+                  f"{cutoff.isoformat()}Z (nothing is deleted).")
     ai.refresh()
     yield
 

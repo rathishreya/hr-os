@@ -29,6 +29,7 @@ from ..database import get_db
 from ..deps import current_user, require_roles
 from ..services import security, storage, upload_safety
 from ..services.documents import TEMPLATES
+from ..services.onboarding.clean_slate import submissions_on_page
 from ..services.recruitment import log
 
 router = APIRouter(prefix="/api/onboarding-form", tags=["onboarding-form"])
@@ -244,6 +245,10 @@ def list_submissions(candidate_id: int | None = None, db: Session = Depends(get_
     stmt = select(models.OnboardingSubmission).order_by(models.OnboardingSubmission.id.desc())
     if candidate_id:
         stmt = stmt.where(models.OnboardingSubmission.candidate_id == candidate_id)
+    else:
+        # Only the everybody-list is subject to the clean slate; one candidate's own responses
+        # are always theirs to read.
+        stmt = submissions_on_page(stmt)
     return [_out(db, s) for s in db.scalars(stmt).all()]
 
 

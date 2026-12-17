@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 
 from ... import models
 from ..documents.entity import entity_of
+from .clean_slate import plans_on_page
 
 
 @dataclass(frozen=True)
@@ -111,7 +112,9 @@ def _joiners(db: Session, entity: str | None = None) -> list[dict]:
     no paperwork yet has no settled entity and is left out of an entity-scoped group rather than
     guessed into one.
     """
-    plans = list(db.scalars(select(models.OnboardingPlan)))
+    # The same people the board lists, so a mail to "Everyone on onboarding" never reaches somebody
+    # the page is not showing.
+    plans = list(db.scalars(plans_on_page(select(models.OnboardingPlan))))
     if not plans:
         return []
     cand_ids = {p.candidate_id for p in plans}

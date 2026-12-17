@@ -28,6 +28,7 @@ from ..services.onboarding import (
     audience as aud, context as ctxs, links as lk, mails as ml, richtext as rt, schedule,
     sessions as sess, steps as st,
 )
+from ..services.onboarding.clean_slate import plans_on_page, sittings_on_page
 from ..services.recruitment import log
 
 router = APIRouter(prefix="/api/onboarding-module", tags=["onboarding-module"])
@@ -217,7 +218,8 @@ def board(db: Session = Depends(get_db), _user: models.User = Depends(current_us
     """Everyone on onboarding: where they are, and what is overdue. View 1's list."""
     today = date.today()
     out = []
-    plans = list(db.scalars(select(models.OnboardingPlan).order_by(models.OnboardingPlan.id.desc())))
+    plans = list(db.scalars(
+        plans_on_page(select(models.OnboardingPlan)).order_by(models.OnboardingPlan.id.desc())))
     prefetched = ctxs.bulk_contexts(db, plans)
     all_states = _states_for(db, [p.id for p in plans])
     # Which candidates have actually returned their onboarding form. One query for the whole board
@@ -448,7 +450,7 @@ def _occurrence_out(db: Session, o: models.SessionOccurrence) -> dict:
 @router.get("/occurrences")
 def list_occurrences(entity: str | None = None, db: Session = Depends(get_db),
                      _user: models.User = Depends(current_user)):
-    stmt = select(models.SessionOccurrence).order_by(models.SessionOccurrence.starts_at)
+    stmt = sittings_on_page(select(models.SessionOccurrence)).order_by(models.SessionOccurrence.starts_at)
     if entity:
         stmt = stmt.where(models.SessionOccurrence.entity == entity.upper())
     return [_occurrence_out(db, o) for o in db.scalars(stmt).all()]
@@ -1191,7 +1193,8 @@ def all_mails(db: Session = Depends(get_db), _user: models.User = Depends(curren
     # Everything about every plan up front. Asked one plan at a time this cost about thirteen
     # queries per joiner and grew linearly, which against a database across the internet is the
     # difference between a page that opens and one that hangs.
-    plans = list(db.scalars(select(models.OnboardingPlan).order_by(models.OnboardingPlan.id.desc())))
+    plans = list(db.scalars(
+        plans_on_page(select(models.OnboardingPlan)).order_by(models.OnboardingPlan.id.desc())))
     prefetched = ctxs.bulk_contexts(db, plans)
     all_states = _states_for(db, [p.id for p in plans])
 
@@ -1223,7 +1226,8 @@ def all_mails(db: Session = Depends(get_db), _user: models.User = Depends(curren
                     "missing": ml.unfilled(t.subject + "\n" + t.body, ctx),
                 })
 
-    for occ in db.scalars(select(models.SessionOccurrence).order_by(models.SessionOccurrence.starts_at)):
+    for occ in db.scalars(sittings_on_page(select(models.SessionOccurrence))
+                          .order_by(models.SessionOccurrence.starts_at)):
         d = sess.BY_KEY.get(occ.session_key)
         if not d:
             continue
@@ -1732,7 +1736,7 @@ def session_catalogue_mail(session_key: str, role: str, occurrence_id: int | Non
          "invites_sent_at": o.invites_sent_at,
          "attendees": db.scalar(select(func.count(models.SessionAttendee.id))
                                 .where(models.SessionAttendee.occurrence_id == o.id)) or 0}
-        for o in db.scalars(select(models.SessionOccurrence)
+        for o in db.scalars(sittings_on_page(select(models.SessionOccurrence))
                             .where(models.SessionOccurrence.session_key == session_key)
                             .order_by(models.SessionOccurrence.starts_at))
     ]

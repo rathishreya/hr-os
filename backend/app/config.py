@@ -7,6 +7,7 @@ zero configuration.
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,6 +27,21 @@ def _load_dotenv(path: Path) -> None:
 
 
 _load_dotenv(BASE_DIR / ".env")
+
+
+def _as_cutoff(raw: str) -> datetime | None:
+    """A *_HIDE_BEFORE value as a naive-UTC datetime (how created_at and friends are stored), or
+    None when unset. A value that doesn't parse is treated as unset — the page then shows
+    everything — and is called out at startup rather than taking the app down."""
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
 
 
 class Settings:
@@ -215,6 +231,29 @@ class Settings:
     # backend serves it so the UI, API and careers pages share one origin (no separate
     # static host, no VITE_API_BASE). Empty in dev (Vite serves the UI on :5173).
     FRONTEND_DIST_DIR: str = os.getenv("FRONTEND_DIST_DIR", "")
+
+    # Offer & Docs "clean slate". When set (an ISO-8601 UTC instant, e.g. 2026-12-10T07:00:00Z),
+    # the Offer & Docs PAGE behaves as if nothing before that instant exists: documents drafted
+    # earlier are left off its list, and so are candidates who reached Offer/Hired earlier.
+    # Nothing is deleted or altered — every row stays in the database and every document is still
+    # reachable by id and from the candidate's own Offer tab. Unset it to bring them all back.
+    OFFER_DOCS_HIDE_BEFORE: str = os.getenv("OFFER_DOCS_HIDE_BEFORE", "").strip()
+
+    @property
+    def offer_docs_cutoff(self) -> datetime | None:
+        return _as_cutoff(self.OFFER_DOCS_HIDE_BEFORE)
+
+    # Onboarding "clean slate", the same idea for the Onboarding PAGE. When set, its board, its
+    # calendar, its mail counts and its form-responses popup behave as if nothing before that
+    # instant exists (the rules are in services/onboarding/clean_slate.py). The letters, the link
+    # register and the session catalogue are the People team's setup rather than records, and
+    # stay. Nothing is deleted or altered: every plan is still reachable by id and from the
+    # candidate's own Onboarding tab. Unset it to bring everything back.
+    ONBOARDING_HIDE_BEFORE: str = os.getenv("ONBOARDING_HIDE_BEFORE", "").strip()
+
+    @property
+    def onboarding_cutoff(self) -> datetime | None:
+        return _as_cutoff(self.ONBOARDING_HIDE_BEFORE)
 
     @property
     def embed_key(self) -> str:

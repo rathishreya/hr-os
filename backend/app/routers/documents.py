@@ -425,6 +425,12 @@ def list_documents(application_id: int | None = None, candidate_id: int | None =
         stmt = stmt.where(models.Document.application_id == application_id)
     if candidate_id:
         stmt = stmt.where(models.Document.candidate_id == candidate_id)
+    # The unscoped listing is the Offer & Docs page. With a clean-slate cutoff set, that page
+    # leaves off everything drafted before it. A listing scoped to one application or candidate
+    # (the candidate's own Offer tab) is untouched, so nothing becomes unreachable.
+    cutoff = settings.offer_docs_cutoff
+    if cutoff is not None and not application_id and not candidate_id:
+        stmt = stmt.where(models.Document.created_at >= cutoff)
     docs = db.scalars(stmt).all()
     for d in docs:  # enrich (transient attrs) so the Offer & Docs table can show every field
         _enrich_doc(db, d)
@@ -453,11 +459,17 @@ def list_awaiting(db: Session = Depends(get_db)):
     load-bearing — a NOT IN over a set containing NULL matches no rows at all.
     """
     drafted = select(models.Document.application_id).where(models.Document.application_id.is_not(None))
+    stmt = select(models.Application).where(models.Application.stage.in_(_AWAITING_STAGES))
+    # Clean-slate cutoff (see settings.OFFER_DOCS_HIDE_BEFORE): the page acts as if nothing before
+    # it exists. So only somebody who reached Offer/Hired SINCE then is awaiting paperwork, and
+    # only documents drafted since then count as their paperwork. A NULL stage_changed_at (rows
+    # older than the column) fails the comparison and stays off, which is what "before" means.
+    cutoff = settings.offer_docs_cutoff
+    if cutoff is not None:
+        drafted = drafted.where(models.Document.created_at >= cutoff)
+        stmt = stmt.where(models.Application.stage_changed_at >= cutoff)
     apps = db.scalars(
-        select(models.Application)
-        .where(models.Application.stage.in_(_AWAITING_STAGES),
-               models.Application.id.not_in(drafted))
-        .order_by(models.Application.id.desc())
+        stmt.where(models.Application.id.not_in(drafted)).order_by(models.Application.id.desc())
     ).all()
 
     out: list[schemas.AwaitingDocumentOut] = []
